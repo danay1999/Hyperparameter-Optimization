@@ -92,3 +92,10 @@ The implementation uses the following software and tools:
 ### Next Steps
 
 The dataset loaders, fold-fitted preprocessing, model factories, four optimizer adapters, experiment runner, result checkpoints, run-level reuse, convergence diagnostics, and final analysis notebook are implemented. The seed target was reduced for compute time; CV folds were not reduced. Remaining work is to address missing compatible comparisons and convergence warnings where feasible, rerun notebook 03 for the final snapshot, and write the results section using practical test-score differences, runtime, robustness, and the documented limitations. The current descriptive results do not support a claim of statistically significant superiority.
+
+
+## November 1 results update
+
+The missing-only batch completed all 185 outstanding runs. Notebook 03 now analyzes 1,530 compatible main-cohort runs, 2,040 summaries, and all 510 planned paired seed-budget groups. All 102 panels contain five seeds, including White Wine Base SVM. The refreshed archive contains 1,804 files and 1,799 unique completed runs across three code versions. Recorded search time is 176.06 hours overall and 147.08 hours for the main group.
+
+TPE leads five of six descriptive rank panels; random search narrowly leads LightGBM at budget 100. Four panels pass the statistical-readiness checks. Only SVM at budget 25 is significant after Holm correction (p = 0.0264), with Nemenyi comparisons favoring TPE over grid and random search. Linear-model tests remain deferred because 65 selected-trial and 49 refit summary flags indicate convergence warnings. Remaining work is to review these fits, assess any targeted LightGBM comparison with comparable resources and grid coverage, complete final report review, and prepare the team presentation. The earlier October 30 counts above are retained as the historical Week 6 implementation snapshot.
