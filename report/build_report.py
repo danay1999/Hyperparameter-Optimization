@@ -1,4 +1,4 @@
-"""Build the frozen October 30 paper from its Markdown narrative and saved tables.
+"""Build the November 1 complete-coverage paper from its Markdown narrative and saved tables.
 
 Run from any directory: python report/build_report.py
 Requirements: pandas, numpy, matplotlib, pandoc, pdfLaTeX (including newtx fonts, setspace, geometry, and caption).
@@ -71,8 +71,8 @@ runtime_summary = json.loads((DATA / "runtime_summary.json").read_text())
 runtime_dataset = read("runtime_by_dataset.csv")
 runtime_optimizer = read("runtime_by_optimizer.csv")
 runtime_model = read("runtime_by_model.csv")
-assert abs(runtime_summary["all_recorded_executions"]["hours"] - 164.698672588959) < 1e-8
-assert abs(runtime_summary["primary_paper_snapshot"]["hours"] - 135.71748028560455) < 1e-8
+assert runtime_summary["file_count"] == 1804
+assert runtime_summary["primary_paper_snapshot"]["complete_records"] == 1530
 ranks = read("table_03_average_ranks.csv")
 trade = read("table_17_tradeoff_summary.csv")
 budget = read("budget_gains_per_cell_seed.csv")
@@ -80,14 +80,15 @@ robust = read("table_12_robustness_paired.csv")
 perf = read("table_02_performance.csv")
 coverage = read("table_01_coverage.csv")
 # Frozen-snapshot invariants keep figures and narrative from silently drifting.
-assert coverage.paired_seeds.sum() == 448
-assert len(budget) == 896  # 224 cell-seed pairs times four optimizers
-assert (
-    ranks.groupby(["model", "budget"])
-    .apply(lambda g: g.loc[g.mean_rank.idxmin(), "optimizer"], include_groups=False)
-    .eq("bayesian")
-    .all()
-)
+assert coverage.paired_seeds.sum() == 510
+assert coverage.paired_seeds.eq(coverage.expected_seeds).all()
+assert len(budget) == 1020  # 255 cell-seed pairs times four optimizers
+leaders = ranks.loc[ranks.groupby(['model','budget']).mean_rank.idxmin()].set_index(['model','budget']).optimizer
+assert leaders.loc[('lightgbm',100)] == 'random'
+assert leaders.drop(('lightgbm',100)).eq('bayesian').all()
+stats = read('table_07_friedman.csv')
+assert stats.status.eq('ready').sum() == 4
+
 
 fig, axes = plt.subplots(1, 2, figsize=(7.1, 2.4), sharey=True)
 for ax, b in zip(axes, [25, 100]):
@@ -391,6 +392,15 @@ table(
     ["Model family", "Runs", "All hours", "Main hours", "Share of all"],
     rows,
 )
+stat_rows = []
+for row in stats.itertuples():
+    ready = row.status == 'ready'
+    stat_rows.append([MN[row.model], row.budget, 'Ready' if ready else 'Convergence flags',
+                      f'{row.p_value:.4f}' if ready else '--',
+                      f'{row.holm_p:.4f}' if ready else '--',
+                      'Yes' if row.reject_equal_ranks else ('No' if ready else '--')])
+table('STATS', 'Friedman tests across seven dataset blocks. Holm correction uses the six planned model-budget tests; unready panels are retained conservatively in that family. The linear-model panels are deferred because of convergence flags.',
+      ['Model', 'B', 'Status', 'p', 'Holm p', 'Reject'], stat_rows)
 table(
     "TIMELINE",
     "Completed milestones and the proposed schedule for finishing the project.",
@@ -399,12 +409,18 @@ table(
         ["Week 6", "Scope and team coordination meeting (documented)."],
         ["Weeks 7-9", "Runner, saved experiments, and executed analysis implemented."],
         ["Week 10", "Check report claims and submit the midterm PDF with cover letter."],
-        ["Weeks 11-12", "Resolve feasible coverage/convergence issues and review grid/resource semantics."],
+        ["Nov. 1", "Completed all 1,530 main runs; refreshed analysis and report."],
+        ["Weeks 11-12", "Review convergence flags and grid/resource semantics."],
         ["Weeks 13-14", "Refresh a frozen snapshot; review results, limitations, and references."],
         ["Week 15", "Finalize the paper and team presentation."],
     ],
     widths=r"p{0.20\columnwidth}p{0.71\columnwidth}",
 )
+
+
+# Keep the short timeline with its surrounding text.
+md_timeline, tex_timeline = blocks['TIMELINE']
+blocks['TIMELINE'] = (md_timeline, tex_timeline.replace(r'\begin{table}[t]', r'\begin{table}[H]'))
 
 
 def figure(token, name, caption):
@@ -432,7 +448,7 @@ def figure(token, name, caption):
 figure(
     "FIG_RANKS",
     "ranks",
-    "Average optimizer ranks across seven dataset blocks. Some cells have missing seeds. A rank does not show how large the score difference is.",
+    "Average optimizer ranks across seven dataset blocks. All planned cells contain five seeds. A rank does not show how large the score difference is.",
 )
 figure(
     "FIG_BUDGET",
@@ -590,7 +606,7 @@ header = (
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{amsmath,graphicx,booktabs,array}
-\usepackage{microtype}
+\usepackage{microtype,float}
 \usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
 \urlstyle{tt}
@@ -650,7 +666,7 @@ Hyperparameter optimization, random search, Bayesian optimization, successive ha
 \par
 """
 )
-header = header.replace("@@COVER_TITLE@@", esc(title))
+header = header.replace("@@COVER_TITLE@@", esc(title)).replace("pdftitle={Comparing Hyperparameter Search Methods on Tabular Data}", "pdftitle={" + esc(title) + "}")
 (ROOT / "report.tex").write_text(header + converted + "\n\\end{document}\n")
 for _ in range(2):
     subprocess.run(
@@ -672,7 +688,7 @@ inputs = [ROOT / "paper_source.md", ROOT / "scan_runtime.py", Path(__file__), *s
             "recorded_optimization_hours": runtime_summary["all_recorded_executions"]["hours"],
             "primary_recorded_optimization_hours": runtime_summary["primary_paper_snapshot"]["hours"],
             "format": {"body_font_points": 12, "line_spacing": "double", "columns": 1, "margins_inches": 1},
-            "snapshot_date": "2026-10-30",
+            "snapshot_date": "2026-11-01",
             "source_cohort": "5f5b6e60da15ed1c5be07110bdfa0c1147b0502ee46a819fca83e9e5d938fdb4",
             "input_sha256": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs},
             "outputs": ["report.md", "report.tex", "report.pdf"],
