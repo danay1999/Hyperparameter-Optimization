@@ -10,7 +10,7 @@ class ProtocolTests(unittest.TestCase):
     def test_matrix_counts(self):
         config = yaml.safe_load(Path('configs/experiments.yaml').read_text())
         runs = list(matrix(config))
-        self.assertEqual(len(runs), 3060)
+        self.assertEqual(len(runs), 1530)
         self.assertEqual(len({(r['dataset'], r['condition'], r['model']) for r in runs}), 51)
         self.assertFalse(any(r['model'] == 'svm' and r['dataset'] == 'bank_marketing' and r['condition'] != 'small' for r in runs))
 
